@@ -14,7 +14,7 @@ The build needs network access: it downloads the s6-overlay release tarballs and
 |---|---|---|
 | `IMAGE_VERSION` / `BUILD_DATE` | `N/A` | Baked into the OCI labels and the startup banner by CI |
 
-Everything else is pinned in the Dockerfile and bumped by the maintenance workflow (below): the Alpine base (`FROM alpine:X.Y.Z` on every stage), the s6-overlay release (`ENV PACKAGEVERSION` in the s6 builder stage) and the exact APK versions of `wireguard-tools`, `wireguard-go` and the other runtime packages.
+Everything else is pinned in the Dockerfile and bumped by the maintenance workflow (below): the Alpine base (`FROM alpine:X.Y.Z` on every stage), the s6-overlay release (`ENV PACKAGEVERSION` in the s6 builder stage) and the exact APK versions of `wireguard-tools`, `wireguard-go` and the other runtime packages. The Alpine bump waits for the platforms: Docker Hub gets a new `alpine` tag one architecture at a time, so the job reads `PLATFORMS` from `ci-build-deploy.yml` and moves to the highest newer tag that has an image for every one of them; until then the Dockerfile stays on the current version.
 
 Multi-arch:
 
