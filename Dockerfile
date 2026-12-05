@@ -1,5 +1,5 @@
 # s6 overlay builder
-FROM alpine:3.24.4 AS s6-builder
+FROM alpine:3.25.0 AS s6-builder
 
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -41,7 +41,7 @@ RUN echo "**** install security fix packages ****" && \
     tar -C /s6/ -Jxpf /tmp/s6-overlay-symlinks-arch.tar.xz
 
 # rootfs builder
-FROM alpine:3.24.4 AS rootfs-builder
+FROM alpine:3.25.0 AS rootfs-builder
 
 ARG IMAGE_VERSION=N/A \
     BUILD_DATE=N/A
@@ -79,17 +79,7 @@ RUN chmod +x /rootfs/usr/local/bin/* || true && \
 COPY --from=s6-builder /s6/ /rootfs/
 
 # Main image
-FROM alpine:3.24.4
-
-# BEGIN base-fixes
-# Security fixes for packages that come with the base image, which stay at the
-# base image's versions until Alpine publishes a new one. The Alpine bump job
-# in maintenance-updates.yml deletes this whole block, markers included: a new
-# base image already contains the fixes. Keep the markers as they are.
-RUN apk --no-cache --no-progress add \
-    libcrypto3=3.5.10-r0 \
-    libssl3=3.5.10-r0
-# END base-fixes
+FROM alpine:3.25.0
 
 ARG TARGETPLATFORM
 ARG IMAGE_VERSION=N/A \
@@ -117,9 +107,9 @@ RUN echo "**** install security fix packages ****" && \
         iptables=1.8.13-r0 \
         iptables-legacy=1.8.13-r0 \
         jq=1.8.2-r0 \
-        wireguard-tools=1.0.20260223-r0 \
+        wireguard-tools=1.0.20260223-r1 \
         wireguard-go=0.0.20250522-r11 \
-        bind-tools=9.20.30-r0 \
+        bind-tools=9.20.30-r1 \
         && \
     echo "**** cleanup ****" && \
     rm -rf /tmp/* && \
