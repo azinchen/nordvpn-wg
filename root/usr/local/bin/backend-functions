@@ -125,6 +125,46 @@ is_vpn_connected() {
     fi
 }
 
+# Pin a host route to the VPN server through the uplink in the main table,
+# like the routes init-firewall adds for the API addresses. wg-quick's policy
+# routing sends everything without its fwmark to wg0, so for the reverse-path
+# filter a reply from the server that arrives on eth0 comes from the wrong
+# interface. wg-quick's own connmark rules normally make the filter accept it;
+# where they cannot be applied (ALLOW_MISSING_IPTABLES_RULES=true on kernels
+# without the modules) a strict rp_filter drops every reply after the
+# handshake, and on a Docker bridge network the tunnel carries nothing. With
+# this route the server is reached through eth0 in the main table (the
+# 'suppress_prefixlength 0' rule lets specific routes win), so the check
+# passes without the mark. Skipped when the server is on-link, and never
+# touches a route this function did not add. $1 = log tag, $2 = server IPv4.
+server_route_file="/run/xt/server-route"
+pin_server_route() {
+    _sn="$1"
+    _ip="$2"
+    _old="$(cat "$server_route_file" 2>/dev/null || true)"
+    if [ -n "$_old" ]; then
+        ip -4 route del "${_old}/32" 2>/dev/null || true
+        rm -f "$server_route_file"
+    fi
+    case "$_ip" in *:*|'') return 0 ;; esac
+    # How the server is reached outside the tunnel: with wg-quick's fwmark the
+    # lookup skips table 51820 (a running tunnel during a reconnect included).
+    _route="$(ip -4 route get "$_ip" mark 51820 2>/dev/null | head -1)"
+    _gw="$(echo "$_route" | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}')"
+    _dev="$(echo "$_route" | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
+    [ -n "$_gw" ] && [ "$_dev" = "$wan_if" ] || return 0
+    if [ -n "$(ip -4 route show "${_ip}/32" 2>/dev/null)" ]; then
+        return 0        # a route of its own already (an API address)
+    fi
+    if ip -4 route add "$_ip" via "$_gw" dev "$wan_if" 2>/dev/null; then
+        mkdir -p /run/xt
+        echo "$_ip" > "$server_route_file"
+        log "$_sn" "Route added: ${_ip} via ${_gw} (${wan_if})"
+    else
+        log_warning "$_sn" "Warning: could not add a route to ${_ip} via ${_gw}"
+    fi
+}
+
 # Apply the WireGuard configuration currently in $wgfile: refresh the single
 # uplink pinhole for the server endpoint, (re)bring the tunnel interface, and
 # point resolv.conf at the VPN DNS. Expects vpn-config to have written $wgfile.
@@ -151,6 +191,8 @@ apply_wireguard_config() {
     else
         log_warning "$_sn" "Warning: failed to add firewall pinhole for ${r_ip} - connection to this server may be blocked"
     fi
+
+    pin_server_route "$_sn" "$r_ip"
 
     # Swap the interface. This down/up is the only window without a tunnel.
     # The explicit failure check matters: callers invoke this function in a

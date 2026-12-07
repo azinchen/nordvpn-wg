@@ -55,7 +55,7 @@ Sourced by every script. Provides the environment-variable defaults (including `
 - `to_bool()` — Normalizes boolean variables (`true`/`1` → `true`, anything else → `false`)
 - `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), trying each in turn; no DNS dependency
 - `is_vpn_connected()` — Checks for the `wg0` interface
-- `apply_wireguard_config()` — Shared bring-up: refreshes the `VPN-SERVER` pinhole for the endpoint in `wg0.conf`, swaps the interface with `wg-quick` down/up, and writes `/etc/resolv.conf` from `$dns`; used by both the service start path and `vpn-reconnect`
+- `apply_wireguard_config()` — Shared bring-up: refreshes the `VPN-SERVER` pinhole and the host route for the endpoint in `wg0.conf`, swaps the interface with `wg-quick` down/up, and writes `/etc/resolv.conf` from `$dns`; used by both the service start path and `vpn-reconnect`
 - `log()` / `log_error()` / `log_warning()` — Timestamped logging
 - `parse_cron()` — Converts cron expressions to human-readable descriptions
 
@@ -223,6 +223,10 @@ The `init-firewall` service then:
 
 When connecting:
 - The VPN server IP gets a temporary rule in the `VPN-SERVER` chain (UDP/51820 on eth0)
+- Unless the server is on eth0's own subnet, it also gets a host route out `eth0` (the previous server's
+  route is removed on a reconnect). Like the API routes, it wins over `wg-quick`'s policy routing, so the
+  server's replies on `eth0` pass the reverse-path filter even without `wg-quick`'s CONNMARK rules
+  (see [ALLOW_MISSING_IPTABLES_RULES](Firewall-Backends#allow_missing_iptables_rules))
 - When the connection drops, `svc-nordvpn/finish` flushes that chain
 
 ## Firewall Chain Structure
