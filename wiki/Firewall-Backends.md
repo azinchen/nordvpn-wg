@@ -47,6 +47,8 @@ Setting `ALLOW_MISSING_IPTABLES_RULES=true` makes restore failures non-fatal: a 
 
 **What you lose:** `wg-quick`'s raw-table rule (drops packets addressed to the tunnel IP arriving outside the tunnel) and its mangle CONNMARK rules. **What you keep:** the container's own kill switch — default-DROP policies plus explicit allow rules — which remains the primary leak protection in this image.
 
+The CONNMARK rules also mark the VPN server's replies so that a strict reverse-path filter (`rp_filter=1`) accepts them. Without them, the image's host route to the VPN server (out `eth0`, added at every connect) does the same job, so the tunnel carries traffic on a Docker bridge network too.
+
 ## Why This Matters
 
 - Some hosts (especially NAS devices, VMs, or WSL) don't support nftables properly in a container namespace
