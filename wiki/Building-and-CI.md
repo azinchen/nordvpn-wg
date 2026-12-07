@@ -66,7 +66,7 @@ A stale pin breaks the build as soon as Alpine drops the old package version, wh
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci-build-deploy` | every push and PR | Build and push. Branches: amd64 only → GHCR, tagged with the branch name. `main`: full platform matrix → GHCR `:dev`. Release tags: full matrix → Docker Hub + GHCR, `:<version>` and `:latest`, then the Docker Hub description is refreshed from the README and the built image is scanned (`security-docker`) |
+| `ci-build-deploy` | every push and PR | Build and push. Branches: amd64 only → GHCR, tagged with the branch name; a pull request that changes the `Dockerfile` is built for the full platform matrix, so a package pin that is wrong on one architecture fails the PR and not `main`. `main`: full platform matrix → GHCR `:dev`. Release tags: full matrix → Docker Hub + GHCR, `:<version>` and `:latest`, then the Docker Hub description is refreshed from the README and the built image is scanned (`security-docker`) |
 | `security-docker` | daily schedule, manual, called by CI | Trivy and Grype scans of the published image (or the just-built tag), results uploaded to the Security tab |
 | `security-comprehensive` | push / PR to `main`, weekly | Super-Linter plus Trivy filesystem and Dockerfile/config scans, results uploaded to the Security tab |
 | `maintenance-updates` | daily schedule, manual | Bot PRs, one per change: server lists in the wiki, `countries.json` / `groups.json`, the NordVPN API IPs, APK pin refresh, s6-overlay bump, Alpine base bump |
