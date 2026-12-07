@@ -1,4 +1,4 @@
-_Last updated: 2026-08-11 · 24 technologies (1 used by this image)_
+_Last updated: 2026-12-07 · 27 technologies (1 used by this image)_
 
 NordVPN technology reference. This image is WireGuard-only: it always connects with NordLynx and has no `TECHNOLOGY` variable.
 
@@ -13,7 +13,7 @@ NordVPN technology reference. This image is WireGuard-only: it always connects w
 Not usable with this image — for OpenVPN (including XOR obfuscation) see the sibling [nordvpn](https://github.com/azinchen/nordvpn) project.
 
 <details>
-<summary>Show all (23)</summary>
+<summary>Show all (26)</summary>
 
 | Technology | Identifier | ID | Why not |
 |------------|------------|----|---------|
@@ -40,6 +40,9 @@ Not usable with this image — for OpenVPN (including XOR obfuscation) see the s
 | Mesh Relay | mesh_relay | 50 | non-WireGuard |
 | NordWhisper | nordwhisper | 51 | non-WireGuard |
 | NordWhisper UDP | nordwhisper_udp | 56 | non-WireGuard |
+| ENS Nordlynx | ens_nordlynx | 57 | non-WireGuard |
+| ENS NordWhisper | ens_nordwhisper | 58 | non-WireGuard |
+| ENS OpenVPN | ens_openvpn | 59 | non-WireGuard |
 
 </details>
 
