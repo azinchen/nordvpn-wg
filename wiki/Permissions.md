@@ -13,7 +13,7 @@ The image prefers **kernel** WireGuard and uses it whenever the host provides it
 - **`/dev/net/tun` is not required** on such hosts — TUN is only used by the userspace fallback.
 - **`SYS_ADMIN` is not required** — passing the sysctl above via Docker removes the only reason `wg-quick` would have needed it.
 
-If your host blocks sysctl changes entirely, `privileged: true` works as a last resort.
+If your host blocks sysctl changes entirely, `privileged: true` works as a last resort. It also works on hosts that load an AppArmor profile for `wg-quick` (Ubuntu): the image keeps `wg` and `wg-quick` in `/usr/local/bin`, so the host's profiles for `/usr/bin/wg` and `/usr/bin/wg-quick`, which a privileged container would otherwise inherit, do not apply.
 
 ## Userspace Fallback (wireguard-go)
 
