@@ -301,7 +301,10 @@ tech_filter="--data-urlencode filters[servers_technologies][id]=35"
 # Validate group IDs and build filter strings
 group_filter=""
 if [ -n "$group" ]; then
-    group_id=$(getgroupid "$group")
+    # getgroupid returns non-zero for an unknown group; without `|| true` the
+    # assignment would end the script under `set -e` before the warning, and
+    # s6 would restart the service in a loop.
+    group_id=$(getgroupid "$group" || true)
     if [ -z "$group_id" ]; then
         log_warning "$SCRIPT_NAME" "Could not find group \"$group\""
     else
