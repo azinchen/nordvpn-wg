@@ -111,6 +111,13 @@ RUN echo "**** install security fix packages ****" && \
         wireguard-go=0.0.20250522-r11 \
         bind-tools=9.20.30-r1 \
         && \
+    echo "**** keep wg and wg-quick out of /usr/bin ****" && \
+    # Hosts with AppArmor profiles attached to /usr/bin/wg and /usr/bin/wg-quick
+    # (Ubuntu ships them) apply those to an unconfined (privileged) container
+    # too; they do not fit this image: wg-quick dies with "readlink: Permission
+    # denied", wg cannot reach the wireguard-go socket. A profile attaches to
+    # the path that is executed, so the tools live in /usr/local/bin.
+    mv /usr/bin/wg /usr/bin/wg-quick /usr/local/bin/ && \
     echo "**** cleanup ****" && \
     rm -rf /tmp/* && \
     rm -rf /var/cache/apk/*

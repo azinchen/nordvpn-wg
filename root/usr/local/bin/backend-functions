@@ -125,16 +125,6 @@ is_vpn_connected() {
     fi
 }
 
-# Run wg-quick through bash instead of executing it by path. Hosts with an
-# AppArmor profile attached to /usr/bin/wg-quick (Ubuntu ships one) apply it
-# to the container's wg-quick too when the container is unconfined
-# (privileged: true); that profile does not fit this image and wg-quick dies
-# with "readlink: Permission denied". A profile attaches when its path is
-# executed, so starting the script with bash keeps it out.
-wg_quick() {
-    bash "$(command -v wg-quick)" "$@"
-}
-
 # Pin a host route to the VPN server through the uplink in the main table,
 # like the routes init-firewall adds for the API addresses. wg-quick's policy
 # routing sends everything without its fwmark to wg0, so for the reverse-path
@@ -209,8 +199,8 @@ apply_wireguard_config() {
     # conditional context (if/||), which disables `set -e` inside it, so a
     # failed wg-quick would otherwise fall through and return success.
     log "$_sn" "Launching WireGuard..."
-    ip link show "$tun_if" >/dev/null 2>&1 && wg_quick down "$tun_if" || true
-    if ! wg_quick up "$tun_if"; then
+    ip link show "$tun_if" >/dev/null 2>&1 && wg-quick down "$tun_if" || true
+    if ! wg-quick up "$tun_if"; then
         log_error "$_sn" "CRITICAL: wg-quick up $tun_if failed"
         return 1
     fi
