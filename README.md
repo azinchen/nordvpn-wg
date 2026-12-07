@@ -30,6 +30,7 @@ WireGuard (NordLynx) client docker container that routes other containers' traff
 - **📵 IPv6 Configuration** — Built-in chains default to DROP ([details][wiki-ipv6])
 - **🧱 Firewall Backends** — Auto-selects nft or legacy backend, binds `wg-quick` to it ([details][wiki-firewall])
 - **🧬 Userspace Fallback** — `wireguard-go` when the kernel lacks WireGuard ([details][wiki-userspace])
+- **🗄️ NAS Ready** — Runs on Synology, QNAP and other NAS with old vendor kernels ([details][wiki-nas])
 - **🚪 VPN Gateway Mode** — Route downstream subnets through the tunnel with `FORWARD_FROM` ([details][wiki-gateway])
 - **🪜 TTL Tuning** — `TTL_SET` / `TTL_INC` hide cascade hops from client traceroutes ([details][wiki-ttl])
 - **🩺 Docker Health Status** — Opt-in `HEALTHCHECK` reports tunnel state to Docker ([details][wiki-healthcheck])
@@ -161,6 +162,7 @@ Grouped by feature; every variable is one line here — the linked wiki pages ha
 - a kernel with WireGuard support (5.6+ built in, or the `wireguard` module); without it the container falls back to userspace `wireguard-go`, which additionally needs `--device /dev/net/tun` and is slower ([details][wiki-userspace])
 - a NordVPN **access token**, not your regular account login — see [Getting a Token](#getting-a-token)
 - a kernel with iptables support; the nft or legacy backend is picked automatically ([details][wiki-firewall])
+- on a NAS: `--device /dev/net/tun` and, on Synology DSM, `ALLOW_MISSING_IPTABLES_RULES=true` ([details][wiki-nas])
 - for gateway mode: `net.ipv4.ip_forward=1` on this container and on the downstream one ([details][wiki-gateway])
 
 ## 🐛 Issues
@@ -213,6 +215,7 @@ Check the **[Troubleshooting][wiki-troubleshoot]** and **[FAQ][wiki-faq]** wiki 
 [wiki-firewall]: https://github.com/azinchen/nordvpn-wg/wiki/Firewall-Backends
 [wiki-allow-missing]: https://github.com/azinchen/nordvpn-wg/wiki/Firewall-Backends#allow_missing_iptables_rules
 [wiki-permissions]: https://github.com/azinchen/nordvpn-wg/wiki/Permissions
+[wiki-nas]: https://github.com/azinchen/nordvpn-wg/wiki/NAS
 [wiki-userspace]: https://github.com/azinchen/nordvpn-wg/wiki/Permissions#userspace-fallback-wireguard-go
 [wiki-gateway]: https://github.com/azinchen/nordvpn-wg/wiki/VPN-Gateway-Mode
 [wiki-gateway-dns]: https://github.com/azinchen/nordvpn-wg/wiki/VPN-Gateway-Mode#client-dns-gateway_dns

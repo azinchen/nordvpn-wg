@@ -22,6 +22,7 @@
 - **IPv6 Configuration** — Built-in chains default to DROP ([IPv6 Configuration](IPv6-Configuration))
 - **Firewall Backends** — Auto-selects nft or legacy backend, binds `wg-quick` to it ([Firewall Backends](Firewall-Backends))
 - **Userspace Fallback** — `wireguard-go` when the kernel lacks WireGuard ([Permissions](Permissions#userspace-fallback-wireguard-go))
+- **NAS Ready** — Runs on Synology, QNAP and other NAS with old vendor kernels ([NAS](NAS))
 - **VPN Gateway Mode** — Route downstream subnets through the tunnel with `FORWARD_FROM` ([VPN Gateway Mode](VPN-Gateway-Mode))
 - **TTL Tuning** — `TTL_SET` / `TTL_INC` hide cascade hops from client traceroutes ([VPN Gateway Mode](VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc))
 - **Docker Health Status** — Opt-in `HEALTHCHECK` reports tunnel state to Docker ([Automatic Reconnection](Automatic-Reconnection#docker-health-status))
@@ -47,6 +48,7 @@
 | Update the image without breaking dependent containers | **[Updating and Maintenance](Updating-and-Maintenance)** |
 | Debug a connection | **[Troubleshooting](Troubleshooting)**, **[Network Diagnostics Guide](Network-Diagnostics-Guide)** |
 | Check your CPU architecture is covered | **[Supported Platforms](Supported-Platforms)** |
+| Run it on a Synology, QNAP or other NAS | **[NAS](NAS)** |
 | See how the image works inside | **[Architecture and Internals](Architecture-and-Internals)** |
 | Build it yourself / understand image tags and releases | **[Building and CI](Building-and-CI)** |
 | Quick answers | **[FAQ](FAQ)** |
