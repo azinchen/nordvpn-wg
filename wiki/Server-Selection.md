@@ -56,7 +56,7 @@ Reference lists:
 - **Specific servers** (e.g., `es1234`): Join the pool with their real API data; list one alone to force its selection
 - **Multiple locations**: Combined and sorted by server load (lowest first)
 - **Single location**: Keeps NordVPN's recommended order
-- **RANDOM_TOP=N**: After filtering and sorting, randomly picks from the top N servers
+- **RANDOM_TOP=N**: After filtering and sorting, randomly picks from the top N servers. N is a whole number; `0` (the default) switches it off, and any other value is ignored with a warning in the log
 
 All server lookups are filtered to NordVPN's NordLynx (WireGuard) technology. Cities are
 resolved to their NordVPN city ID and queried via the `country_city_id` API filter.

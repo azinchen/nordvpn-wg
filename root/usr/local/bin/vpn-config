@@ -311,6 +311,15 @@ else
     log "$SCRIPT_NAME" "No group filter specified"
 fi
 
+# Turn an API answer into one server per line. Only a JSON array of entries that
+# name a server counts: an error answer such as {"errors":{...}} is an object,
+# and a plain `.[]` would hand out its values as if they were servers - ending
+# in an endpoint of "null" in the WireGuard config. Anything else yields
+# nothing, which the callers already treat as "no servers".
+server_list() {
+    jq -c 'arrays | .[] | select(type == "object" and .station != null and .hostname != null)' 2>/dev/null
+}
+
 test_response=$(nord_api_curl "v1/servers/recommendations" --data-urlencode "limit=1" 2>/dev/null || echo "")
 if [ -z "$test_response" ]; then
     log_warning "$SCRIPT_NAME" "API connectivity test failed - no response from NordVPN API"
@@ -345,7 +354,7 @@ if [ -n "$country" ]; then
                 fi
                 
                 # Execute curl with built parameters
-                serversincountry=$(eval "nord_api_curl \"v1/servers/recommendations\" $curl_params 2>/dev/null | jq -c '.[]' 2>/dev/null || echo \"\"")
+                serversincountry=$(eval "nord_api_curl \"v1/servers/recommendations\" $curl_params 2>/dev/null | server_list || echo \"\"")
                 if [ -n "$serversincountry" ]; then
                     log "$SCRIPT_NAME" "Fetched $(echo "$serversincountry" | jq -s 'length') servers for $(getcountryname "$value")"
                     echo "$serversincountry" | jq -r '[.name, .hostname, .load, .locations[0].country.name, .locations[0].country.city.name] | "\(.[1]): \(.[2])% load - \(.[3]), \(.[4]) (\(.[0]))"'
@@ -386,7 +395,7 @@ if [ -n "$city" ]; then
                 fi
 
                 # Execute curl with built parameters
-                serversincity=$(eval "nord_api_curl \"v1/servers/recommendations\" $curl_params 2>/dev/null | jq -c '.[]' 2>/dev/null || echo \"\"")
+                serversincity=$(eval "nord_api_curl \"v1/servers/recommendations\" $curl_params 2>/dev/null | server_list || echo \"\"")
                 if [ -n "$serversincity" ]; then
                     log "$SCRIPT_NAME" "Fetched $(echo "$serversincity" | jq -s 'length') servers for $(getcityname "$value")"
                     echo "$serversincity" | jq -r '[.name, .hostname, .load, .locations[0].country.name, .locations[0].country.city.name] | "\(.[1]): \(.[2])% load - \(.[3]), \(.[4]) (\(.[0]))"'
@@ -421,7 +430,7 @@ if [ "$poollength" -eq 0 ]; then
         curl_params="$curl_params $group_filter"
     fi
 
-    servers=$(eval "nord_api_curl \"v1/servers/recommendations\" $curl_params 2>/dev/null | jq -c '.[]' 2>/dev/null || echo \"\"")
+    servers=$(eval "nord_api_curl \"v1/servers/recommendations\" $curl_params 2>/dev/null | server_list || echo \"\"")
 
     # Second stage: a group with no NordLynx servers (e.g. an OpenVPN-only
     # group) yields an empty response forever - retry once without the group
@@ -429,7 +438,7 @@ if [ "$poollength" -eq 0 ]; then
     # of failing hard.
     if [ -z "$servers" ] && [ -n "$group_filter" ]; then
         log_warning "$SCRIPT_NAME" "No servers in group \"$group\" support WireGuard - retrying without the group filter"
-        servers=$(eval "nord_api_curl \"v1/servers/recommendations\" $tech_filter 2>/dev/null | jq -c '.[]' 2>/dev/null || echo \"\"")
+        servers=$(eval "nord_api_curl \"v1/servers/recommendations\" $tech_filter 2>/dev/null | server_list || echo \"\"")
     fi
 
     if [ -n "$servers" ]; then
@@ -450,6 +459,15 @@ else
     # Single location or no location specified - keep recommended order as is
     servers=$(echo "$servers" | jq -s -c '.[]')
 fi
+
+# Not a whole number: without this check the numeric tests below fail (the
+# value was then ignored without a word), and a negative one shuffled the list.
+case "$random_top" in
+    ''|*[!0-9]*)
+        log_warning "$SCRIPT_NAME" "RANDOM_TOP must be a whole number, 0 or more (got '$random_top') - ignored, the best server is used"
+        random_top=0
+        ;;
+esac
 
 if [ "$random_top" -ne 0 ]; then
     if [ "$random_top" -lt "$poollength" ]; then

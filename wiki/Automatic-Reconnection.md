@@ -15,6 +15,8 @@ Use `RECREATE_VPN_CRON` to periodically switch to a different server. This uses 
 -e RECREATE_VPN_CRON="0 */4 * * *"
 ```
 
+A schedule is a five-field cron expression (minute, hour, day, month, weekday); there is no seconds field and no `@daily` form. An expression that is not valid is reported in the log at start (`[ERROR] ... RECREATE_VPN_CRON="..." is not a cron expression: ...`) and that schedule is not active; the container connects as usual.
+
 When triggered, `vpn-reconnect` selects a new server and prepares the new config **while the current tunnel stays up** — the API calls and load sorting no longer count as downtime. Only then is the interface swapped, so the actual interruption is the `wg-quick` down/up itself (about 1–2 seconds). If server selection fails (for example the API is unreachable), the existing connection is kept untouched.
 
 Concurrent reconnections are serialized with a lock: if a scheduled rotation, a health-check reconnect and/or a manual `docker exec vpn vpn-reconnect` overlap, the second run logs `Another reconnection (pid N) is already in progress - skipping` and exits — they never race on the config or the interface swap.
@@ -58,6 +60,8 @@ Use the `CHECK_CONNECTION_*` variables for active health probing:
 | `CHECK_CONNECTION_URL` | `https://www.google.com` | URLs to probe (`;`- or `,`-separated, whitespace ignored) |
 | `CHECK_CONNECTION_ATTEMPTS` | `5` | Number of retry attempts |
 | `CHECK_CONNECTION_ATTEMPT_INTERVAL` | `10` | Seconds between retries |
+
+`CHECK_CONNECTION_ATTEMPTS` and `CHECK_CONNECTION_ATTEMPT_INTERVAL` must be positive whole numbers. If one of them or the schedule itself is not valid, the log says so at start and the scheduled check is not active until it is corrected; the container connects as usual and `RECREATE_VPN_CRON` keeps running.
 
 A check passes as soon as **any** URL answers with HTTP 2xx/3xx, so listing two URLs on independent infrastructure prevents a single provider's outage (or a geo-block on some exit servers) from triggering a spurious reconnect. The dedicated connectivity endpoints `https://www.gstatic.com/generate_204` and `https://cp.cloudflare.com/generate_204` are ideal: no body, no redirects, and they answer from everywhere.
 

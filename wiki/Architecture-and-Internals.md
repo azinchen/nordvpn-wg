@@ -13,7 +13,8 @@ entrypoint (container start)
   ├─ svc-nordvpn         Main WireGuard service (long-running)
   └─ svc-cron            Cron daemon (long-running; starts only after svc-nordvpn is
                          launched, so cron can never fire a reconnect or health check
-                         before the first connection attempt)
+                         before the first connection attempt; a startup wait,
+                         not an s6 dependency, so a reconnect never stops it)
 ```
 
 One more piece runs outside the s6 service tree: the **Docker `HEALTHCHECK`** — the image declares `HEALTHCHECK CMD /usr/local/bin/vpn-healthcheck-probe` (every 60 s, 15 s timeout, 60 s start period, 3 retries). Docker runs it independently of s6. See [`vpn-healthcheck-probe`](#vpn-healthcheck-probe--docker-healthcheck).
@@ -209,8 +210,8 @@ The `init-firewall` service then:
 - If `NETWORK` is set, adds static routes (a failure logs a warning naming the value) and
   bidirectional allow rules for those CIDRs
 - If `TTL_SET` / `TTL_INC` are set, adds the mangle rules that rewrite the TTL of traffic
-  leaving via `wg0` / arriving on `eth0`. Fatal on an invalid value or a rule the kernel
-  refuses. See [VPN Gateway Mode](VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc)
+  leaving via `wg0` / arriving on `eth0`. Fatal on an invalid value; a rule the kernel
+  refuses (no TTL target) is skipped with a warning. See [VPN Gateway Mode](VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc)
 - If `FORWARD_FROM` is set, opens `FORWARD` for those CIDRs over `wg0` (see [VPN Gateway Mode](VPN-Gateway-Mode))
 - If `GATEWAY_DNS` is enabled, installs the client-DNS interception NAT rules for the
   `FORWARD_FROM` sources: port-53 DNAT to the tunnel resolvers (`redirect`), to the
