@@ -8,6 +8,7 @@ The image runs on NAS units, including those with old vendor kernels such as Syn
 |---------|------|-----|
 | `--device /dev/net/tun` | NAS kernels without the WireGuard module (most units on 4.4) | the image then carries the tunnel with userspace `wireguard-go`, which needs TUN ([details](Permissions#userspace-fallback-wireguard-go)) |
 | `ALLOW_MISSING_IPTABLES_RULES=true` | Synology DSM on 4.4, or any host whose log shows the tunnel torn down right after `iptables-restore` | the kernel cannot load the modules behind `wg-quick`'s extra anti-leak rules; the container's own kill switch stays in place ([details](Firewall-Backends#allow_missing_iptables_rules)) |
+| the `tun` module loaded on the host | with `wireguard-go`, if `/dev/net/tun` is missing on the NAS | a container cannot load kernel modules: load it once per boot as root (Synology: Control Panel → Task Scheduler → Triggered Task → Boot-up): `modprobe tun` (or `insmod /lib/modules/tun.ko`) |
 | `CHECK_CONNECTION_CRON` | recommended with `wireguard-go` | nothing restarts `wireguard-go` if it dies; the check reconnects ([details](Automatic-Reconnection)) |
 
 Everything else is the same as on any host: `NET_ADMIN` and `net.ipv4.conf.all.src_valid_mark=1` ([Permissions](Permissions)).
