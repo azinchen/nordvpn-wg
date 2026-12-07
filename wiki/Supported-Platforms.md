@@ -22,6 +22,8 @@ docker buildx build --platform linux/ppc64le -t nordvpn-wg:ppc64le .
 docker buildx build --platform linux/s390x -t nordvpn-wg:s390x .
 ```
 
+Running on a NAS? See [NAS](NAS) for the settings old vendor kernels need.
+
 ## Automatic Architecture Detection
 
 When you run `docker pull azinchen/nordvpn-wg`, Docker automatically detects your system's architecture and pulls the appropriate image variant. No manual selection is required.
