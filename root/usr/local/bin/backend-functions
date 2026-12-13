@@ -51,6 +51,45 @@ trim() {
     printf '%s' "$_t"
 }
 
+# The NordVPN API must be reachable before the tunnel exists and while the
+# server behind it is dead, when the tunnel's routes still take everything.
+# A host route for the API addresses would do that, but for everybody: an
+# application sharing the network would reach those addresses outside the
+# tunnel too, and a FORWARD_FROM client not at all. So only the image's own
+# calls leave by the uplink: nord_api_curl binds them to the uplink's address,
+# and pin_api_rules adds one policy rule per API address - from that address,
+# to the API address - pointing at a table that holds only the uplink's routes.
+# Everything else addressed to the API follows the normal routes into the
+# tunnel. Replies pass a strict reverse-path filter, because the same rule
+# answers the reverse lookup. Safe to call again: it replaces its own rules.
+api_table="200"      # below 256: BusyBox ip knows no larger table numbers
+api_rule_pref="100"
+wan_ip() {
+    ip -4 addr show dev "$wan_if" 2>/dev/null | awk '/inet / {sub(/\/.*/, "", $2); print $2; exit}'
+}
+unpin_api_rules() {
+    while ip -4 rule del pref "$api_rule_pref" 2>/dev/null; do :; done
+}
+pin_api_rules() {
+    unpin_api_rules
+    _src="$(wan_ip)"
+    _gw="$(ip -4 route show default dev "$wan_if" 2>/dev/null | awk '/default/ {print $3; exit}')"
+    [ -n "$_src" ] && [ -n "$_gw" ] || return 0     # no gateway: the API can only be on the uplink's own network
+    ip -4 route flush table "$api_table" 2>/dev/null || true
+    ip -4 route show dev "$wan_if" scope link 2>/dev/null | while read -r _net _rest; do
+        ip -4 route add "$_net" dev "$wan_if" table "$api_table" 2>/dev/null || true
+    done
+    ip -4 route add default via "$_gw" dev "$wan_if" table "$api_table" 2>/dev/null || return 1
+    _oldIFS="$IFS"; IFS=',;'; _rc=0
+    for _ip in $nordvpnapi_ip; do
+        _ip="$(trim "$_ip")"
+        [ -n "$_ip" ] || continue
+        ip -4 rule add pref "$api_rule_pref" from "$_src" to "$_ip" lookup "$api_table" 2>/dev/null || _rc=1
+    done
+    IFS="$_oldIFS"
+    return "$_rc"
+}
+
 # Query the NordVPN API via the predefined bootstrap IPs - the only endpoints
 # allowed through the default-deny firewall before the tunnel is up, so DNS is
 # deliberately not used. NORDVPNAPI_IP overrides the defaults. Extra arguments
@@ -61,6 +100,10 @@ nord_api_curl()
     _path="$1"
     shift 2>/dev/null || true
 
+    # bind the call to the uplink's address (see pin_api_rules); set before
+    # IFS changes, so the two words stay two arguments
+    _bind="$(wan_ip)"
+    [ -z "$_bind" ] || set -- --interface "$_bind" "$@"
     oldIFS="$IFS"; IFS=',;'; _rc=1
     for _ip in $nordvpnapi_ip; do
         _ip="$(trim "$_ip")"
@@ -125,9 +168,9 @@ is_vpn_connected() {
     fi
 }
 
-# Pin a host route to the VPN server through the uplink in the main table,
-# like the routes init-firewall adds for the API addresses. wg-quick's policy
-# routing sends everything without its fwmark to wg0, so for the reverse-path
+# Pin a host route to the VPN server through the uplink in the main table.
+# wg-quick's policy routing sends everything without its fwmark to wg0, so for
+# the reverse-path
 # filter a reply from the server that arrives on eth0 comes from the wrong
 # interface. wg-quick's own connmark rules normally make the filter accept it;
 # where they cannot be applied (ALLOW_MISSING_IPTABLES_RULES=true on kernels
@@ -154,7 +197,7 @@ pin_server_route() {
     _dev="$(echo "$_route" | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
     [ -n "$_gw" ] && [ "$_dev" = "$wan_if" ] || return 0
     if [ -n "$(ip -4 route show "${_ip}/32" 2>/dev/null)" ]; then
-        return 0        # a route of its own already (an API address)
+        return 0        # a route of its own already
     fi
     if ip -4 route add "$_ip" via "$_gw" dev "$wan_if" 2>/dev/null; then
         mkdir -p /run/xt
@@ -200,10 +243,15 @@ apply_wireguard_config() {
     # failed wg-quick would otherwise fall through and return success.
     log "$_sn" "Launching WireGuard..."
     ip link show "$tun_if" >/dev/null 2>&1 && wg-quick down "$tun_if" || true
+    # wg-quick gives its policy rules a higher priority than any rule that is
+    # already there, so the API rules are taken away before it runs and put
+    # back after it: they must come before wg-quick's.
+    unpin_api_rules
     if ! wg-quick up "$tun_if"; then
         log_error "$_sn" "CRITICAL: wg-quick up $tun_if failed"
         return 1
     fi
+    pin_api_rules || log_warning "$_sn" "Warning: could not add the policy rules for the NordVPN API - while this server is dead the API cannot be reached"
 
     # Configure DNS through the tunnel. Docker's embedded resolver (127.0.0.11)
     # is unreachable behind the kill switch, so resolv.conf is written directly

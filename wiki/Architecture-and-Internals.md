@@ -53,9 +53,10 @@ Sourced by every script. Provides the environment-variable defaults (including `
 - `run4_critical()` / `run6_critical()` — Execute or sleep forever on failure
 - `trim()` — Strips whitespace around tokens split from `;`/`,` lists
 - `to_bool()` — Normalizes boolean variables (`true`/`1` → `true`, anything else → `false`)
-- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), trying each in turn; no DNS dependency
+- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), from the uplink's address, trying each in turn; no DNS dependency
+- `pin_api_rules()` / `unpin_api_rules()` — One policy routing rule per API IP (from the uplink's address, to the API IP) pointing at a table with only the uplink's routes: the container's own API calls leave by `eth0` whatever the tunnel does, nothing else does
 - `is_vpn_connected()` — Checks for the `wg0` interface
-- `apply_wireguard_config()` — Shared bring-up: refreshes the `VPN-SERVER` pinhole and the host route for the endpoint in `wg0.conf`, swaps the interface with `wg-quick` down/up, and writes `/etc/resolv.conf` from `$dns`; used by both the service start path and `vpn-reconnect`
+- `apply_wireguard_config()` — Shared bring-up: refreshes the `VPN-SERVER` pinhole and the host route for the endpoint in `wg0.conf`, swaps the interface with `wg-quick` down/up, re-adds the API policy rules (so they stay ahead of the rules `wg-quick` adds), and writes `/etc/resolv.conf` from `$dns`; used by both the service start path and `vpn-reconnect`
 - `log()` / `log_error()` / `log_warning()` — Timestamped logging
 - `parse_cron()` — Converts cron expressions to human-readable descriptions
 
@@ -203,10 +204,11 @@ The `init-firewall` service then:
 - Enables connection tracking (ESTABLISHED/RELATED)
 - Sets up MASQUERADE on the `wg0` (VPN) interface
 - Creates a `VPN-SERVER` chain and jumps eth0 UDP/51820 to it
-- Adds NordVPN API IP exceptions (TCP/443 only) from `NORDVPNAPI_IP`, and pins a host
-  route for each API IP out `eth0` — `wg-quick`'s `suppress_prefixlength` rule lets these
-  main-table routes win, so the API stays reachable even when the tunnel is dead and
-  `vpn-reconnect` can always recover
+- Adds NordVPN API IP exceptions (TCP/443 out `eth0` only) from `NORDVPNAPI_IP`. The
+  container's own API calls are sent from the uplink's address, and policy routing rules
+  (`pin_api_rules`, added at every connect, ahead of `wg-quick`'s) take exactly that traffic
+  out `eth0` — so the API stays reachable even when the tunnel is dead and `vpn-reconnect`
+  can always recover. Other traffic to the API IPs follows the tunnel
 - If `NETWORK` is set, adds static routes (a failure logs a warning naming the value) and
   bidirectional allow rules for those CIDRs
 - If `TTL_SET` / `TTL_INC` are set, adds the mangle rules that rewrite the TTL of traffic
@@ -224,8 +226,8 @@ The `init-firewall` service then:
 When connecting:
 - The VPN server IP gets a temporary rule in the `VPN-SERVER` chain (UDP/51820 on eth0)
 - Unless the server is on eth0's own subnet, it also gets a host route out `eth0` (the previous server's
-  route is removed on a reconnect). Like the API routes, it wins over `wg-quick`'s policy routing, so the
-  server's replies on `eth0` pass the reverse-path filter even without `wg-quick`'s CONNMARK rules
+  route is removed on a reconnect). A main-table route wins over `wg-quick`'s policy routing (its
+  `suppress_prefixlength` rule), so the server's replies on `eth0` pass the reverse-path filter even without `wg-quick`'s CONNMARK rules
   (see [ALLOW_MISSING_IPTABLES_RULES](Firewall-Backends#allow_missing_iptables_rules))
 - When the connection drops, `svc-nordvpn/finish` flushes that chain
 
@@ -237,7 +239,7 @@ Items in `[brackets]` exist only when the corresponding variable is set. `wg-qui
 filter/INPUT:    ACCEPT lo → ACCEPT ESTABLISHED,RELATED → [NETWORK CIDRs in eth0]
                  → [GATEWAY_DNS=local: port 53 from FORWARD_FROM] → DROP
 filter/OUTPUT:   ACCEPT lo → ACCEPT ESTABLISHED,RELATED → ACCEPT out wg0
-                 → VPN-SERVER (udp/51820 out eth0) → [NORDVPNAPI_IP tcp/443]
+                 → VPN-SERVER (udp/51820 out eth0) → [NORDVPNAPI_IP tcp/443 out eth0]
                  → [NETWORK CIDRs out eth0] → DROP
 filter/FORWARD:  [FORWARD_FROM → wg0] → [wg0 → FORWARD_FROM ESTABLISHED,RELATED]
                  → [GATEWAY_DNS=forward: eth0 → eth0 hairpin to GATEWAY_DNS_SERVER] → DROP
