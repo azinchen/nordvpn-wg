@@ -53,7 +53,7 @@ Sourced by every script. Provides the environment-variable defaults (including `
 - `run4_critical()` / `run6_critical()` — Execute or sleep forever on failure
 - `trim()` — Strips whitespace around tokens split from `;`/`,` lists
 - `to_bool()` — Normalizes boolean variables (`true`/`1` → `true`, anything else → `false`)
-- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), from the uplink's address, trying each in turn; no DNS dependency
+- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), as a dedicated user (UID 4431, the only one the API pinhole accepts) and from the uplink's address, trying each in turn; no DNS dependency
 - `pin_api_rules()` / `unpin_api_rules()` — One policy routing rule per API IP (from the uplink's address, to the API IP) pointing at a table with only the uplink's routes: the container's own API calls leave by `eth0` whatever the tunnel does, nothing else does
 - `is_vpn_connected()` — Checks for the `wg0` interface
 - `apply_wireguard_config()` — Shared bring-up: refreshes the `VPN-SERVER` pinhole and the host route for the endpoint in `wg0.conf`, swaps the interface with `wg-quick` down/up, re-adds the API policy rules (so they stay ahead of the rules `wg-quick` adds), and writes `/etc/resolv.conf` from `$dns`; used by both the service start path and `vpn-reconnect`
@@ -239,7 +239,7 @@ Items in `[brackets]` exist only when the corresponding variable is set. `wg-qui
 filter/INPUT:    ACCEPT lo → ACCEPT ESTABLISHED,RELATED → [NETWORK CIDRs in eth0]
                  → [GATEWAY_DNS=local: port 53 from FORWARD_FROM] → DROP
 filter/OUTPUT:   ACCEPT lo → ACCEPT ESTABLISHED,RELATED → ACCEPT out wg0
-                 → VPN-SERVER (udp/51820 out eth0) → [NORDVPNAPI_IP tcp/443 out eth0]
+                 → VPN-SERVER (udp/51820 out eth0) → [NORDVPNAPI_IP tcp/443 out eth0, API user only]
                  → [NETWORK CIDRs out eth0] → DROP
 filter/FORWARD:  [FORWARD_FROM → wg0] → [wg0 → FORWARD_FROM ESTABLISHED,RELATED]
                  → [GATEWAY_DNS=forward: eth0 → eth0 hairpin to GATEWAY_DNS_SERVER] → DROP
