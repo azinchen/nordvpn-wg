@@ -1,5 +1,5 @@
 # s6 overlay builder
-FROM alpine:3.25.0 AS s6-builder
+FROM alpine:3.25.1 AS s6-builder
 
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -41,7 +41,7 @@ RUN echo "**** install security fix packages ****" && \
     tar -C /s6/ -Jxpf /tmp/s6-overlay-symlinks-arch.tar.xz
 
 # rootfs builder
-FROM alpine:3.25.0 AS rootfs-builder
+FROM alpine:3.25.1 AS rootfs-builder
 
 ARG IMAGE_VERSION=N/A \
     BUILD_DATE=N/A
@@ -79,7 +79,7 @@ RUN chmod +x /rootfs/usr/local/bin/* || true && \
 COPY --from=s6-builder /s6/ /rootfs/
 
 # Main image
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 
 ARG TARGETPLATFORM
 ARG IMAGE_VERSION=N/A \
@@ -97,9 +97,6 @@ LABEL org.opencontainers.image.authors="Alexander Zinchenko <alexander@zinchenko
 ENV S6_CMD_WAIT_FOR_SERVICES_MAXTIME=120000
 
 RUN echo "**** install security fix packages ****" && \
-    apk --no-cache --no-progress add \
-        c-ares=1.34.9-r0 \
-        && \
     echo "**** install mandatory packages ****" && \
     echo "Target platform: ${TARGETPLATFORM}" && \
     apk --no-cache --no-progress add \
